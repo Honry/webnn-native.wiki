@@ -125,28 +125,29 @@ for /r %i in (*test.exe) do (%i)
 
 We have published the WebNN external delegate for [tfjs-tflite-node](https://www.npmjs.com/package/tfjs-tflite-node) to npm, named **[webnn-tflite-delegate](https://www.npmjs.com/package/webnn-tflite-delegate)**, so you can following the [README.md](https://github.com/tensorflow/sig-tfjs/blob/main/webnn-tflite-delegate/README.md) file to use `webnn-tflite-delegate` directly, which is based on an old version of WebNN-native with OpenVINO backend. Otherwise, you can follow steps below to build a customized version locally.
 
-1. Following step 3 in [Install Dependencies](#install-dependencies) section to install OpenVINO toolkit, and step 3 in [Build](#build) setion to setup the environment.
-2. Get the code:
+1. Get the code:
 ```
 git clone https://github.com/tensorflow/sig-tfjs/
 cd webnn-tflite-delegate
 ```
-2. 
+2. Following [WebNN Delegate in TensorFlow Native section](#webnn-delegate-in-tensorflow-native) to get generated WebNN delegate libs and required WebNN-native libs then copy them to corresponding folders listed as follows:
+```
+#Linux
+cp <path_to_tensorflow_dir>/bazel-bin/tensorflow/lite/delegates/webnn/libwebnn_external_delegate_obj.so cc_lib/linux_x64/webnn_external_delegate_obj.so
+cp <path_to_webnn_native>/out/Release/libngraph_c_api.so cc_lib/linux_x64/
+cp <path_to_webnn_native>/out/Release/libwebnn_native.so cc_lib/linux_x64/
+cp <path_to_webnn_native>/out/Release/libwebnn_proc.so cc_lib/linux_x64/
+```
 
-In the Node environment, you can leverage external delegate mechanism:
-> An external delegate is a special Tensorflow Lite delegate that is simply initialized from loading a dynamic library which encapsulates an actual Tensorflow Lite delegate implementation.
-### Install the OpenVINO toolkit
-Please follow this guide to [Install OpenVINO™ Runtime](https://docs.openvino.ai/latest/openvino_docs_install_guides_install_runtime.html) and configure the environment. **Be sure to install the 2021.4.2 LTS runtime version, as other versions may not be compatible.**
-On Windows, if you choose to use [permanent solution](https://www.intel.com/content/www/us/en/support/articles/000033440/software/development-software.html)
-you need to set `PATH=<webnn_libs_path>;%PATH%`, where webnn_libs_path is the local directory of [WebNN libs path](https://github.com/tensorflow/sig-tfjs/tree/main/webnn-tflite-delegate/cc_lib/win32_x64). Since it has some same files with `<path_to_WebNN-native>\out\Release` of the previous section, please make sure to insert the path on top of it.
-### Verify the WebNN Delegate is working
-To verify that the WebNN delegate is working correctly, run the integration tests for the [webnn-tflite-delegate package](https://github.com/tensorflow/sig-tfjs/tree/main/webnn-tflite-delegate) found in the root directory of the repository.
-Get the code with
 ```
-git clone https://github.com/tensorflow/sig-tfjs.git
-cd sig-tfjs
+#Window
+copy <path_to_tensorflow_dir>\bazel-bin\tensorflow\lite\delegates\webnn\webnn_external_delegate_obj.dll cc_lib\win32_x64\
+copy <path_to_webnn_native>\out\Release\ngraph_c_api.dll cc_lib\win32_x64\
+copy <path_to_webnn_native>\out\Release\webnn_native.dll cc_lib\win32_x64\
+copy <path_to_webnn_native>\out\Release\webnn_proc.dll cc_lib\win32_x64\
 ```
-To run the integration tests, run these commands in the package's directory:
+
+3. Run the integration tests to verify the WebNN Delegate is working:
 ```bash
 # In webnn-tflite-delegate/
 npx yarn
@@ -180,24 +181,18 @@ or
 # On Linux
 SIGSEGV (exit code 139)
 ```
-make sure you configure the environment variables of your shell as described in the installation instructions for [Linux](https://docs.openvino.ai/latest/openvino_docs_install_guides_installing_openvino_linux.html#step-3-configure-the-environment) or [Windows](https://docs.openvino.ai/latest/openvino_docs_install_guides_installing_openvino_windows.html#step-2-configure-the-environment) ( [permanent solution](https://www.intel.com/content/www/us/en/support/articles/000033440/software/development-software.html)), or by running the setupvars.sh (Linux) or setupvars.bat (Windows) command located in the [webnn-tflite-delegate](https://github.com/tensorflow/sig-tfjs/tree/main/webnn-tflite-delegate) directory.
-### Installing
-you can install the webnn-tflite-delegate package with
-```bash
-npm i --save webnn-tflite-delegate
-```
-### Usage
-import the delegate
-```javascript
-const {WebNNDelegate, WebNNDevice} = require('webnn-tflite-delegate');
-```
-Register the WebNN delegate while loading a TFLite model in tfjs-tflite-node by adding it to the list of delegates in the TFLite options:
-```javascript
-const model = await loadTFLiteModel(modelPath, {
-  delegates: [new WebNNDelegate({webnnDevice: WebNNDevice.CPU})],
-});
-```
-## Run in the Web Browser environment
+Make sure you configure the environment variables of your shell as described in the installation instructions for [Linux](https://docs.openvino.ai/latest/openvino_docs_install_guides_installing_openvino_linux.html#step-3-configure-the-environment) or [Windows](https://docs.openvino.ai/latest/openvino_docs_install_guides_installing_openvino_windows.html#step-2-configure-the-environment) ( [permanent solution](https://www.intel.com/content/www/us/en/support/articles/000033440/software/development-software.html)), or by running the setupvars.sh (Linux) or setupvars.bat (Windows) command located in the [webnn-tflite-delegate](https://github.com/tensorflow/sig-tfjs/tree/main/webnn-tflite-delegate) directory.
+
+Now you are able to use this local built `webnn-tflite-delegate` package to start your own project.
+
+## WebNN Delegate in Web Browsers
+
+Currently we support two mechanisms for WebNN Delegate in Web Browsers:
+* Integration mode: Compile WebNN delegate into TensorFlow Lite Web runtime.
+* External delegate mode: Compile WebNN delegate and TensorFlow Lite Web runtime separately, leverage Emscripten's [Dynamical Linking](https://emscripten.org/docs/compiling/Dynamic-Linking.html?highlight=dlopen#dynamic-linking) machanism.
+
+### Integration Mode
+
 In the Web environment, you can utilize the [model runner](https://github.com/huningxin/tflite-support/tree/webnn_delegate/tensorflow_lite_support/web/tflite_model_runner) mechanism, which can pack up the delegate to `js` and `wasm` files using bazel and emsdk.
 * The patch `tensorflow_lite_webnn_delegate.patch` includes the WebNN delegate implementation. The current version is
  based on branch [webnn_delegate_0.2.0](https://github.com/huningxin/tensorflow/tree/webnn_delegate_0.2.0). To get the latest patch, delete the lines below `tf_workspace0()` in [WORKSPACE](https://github.com/huningxin/tensorflow/blob/webnn_delegate_0.2.0/WORKSPACE) and all `"@webnn_native_project//:webnn-native",` in [BUILD](https://github.com/huningxin/tensorflow/blob/webnn_delegate_0.2.0/tensorflow/lite/delegates/webnn/BUILD), then create a commit.
