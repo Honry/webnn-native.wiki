@@ -220,35 +220,23 @@ Run command `yarn build`, this would generate following `js` and `wasm` files in
 **Note:** Please rerun `yarn build` if its first time run fails.
 
 #### Demo on Web Browsers
+The demo code is [here](https://github.com/huningxin/tflite-support/tree/webnn_delegate_0.2.0/tensorflow_lite_support/web/tflite_model_runner/demo). 
 
+Run `yarn start` to start the demo locally. It creates a model runner instance with the MobilenetV2 model and classfies an image. See the [script.js](https://github.com/huningxin/tflite-support/blob/webnn_delegate_0.2.0/tensorflow_lite_support/web/tflite_model_runner/demo/src/script.js) file for details about how things are used from the JS side.
+
+Since this build configuration is for SIMD + multi-threading, please make sure Chrome has these two features [turned on](https://drive.google.com/file/d/13hqGwBOTJFoqMQVUAn_tiYp-uqQN_NUq/view?usp=sharing) from chrome://flags.
+
+The demo on browsers uses [`webnn-polyfill`](https://github.com/webmachinelearning/webnn-polyfill) for WebNN implementation since which haven't been implemented in Chrome.
 
 #### Demo on Electron.js
-Run command
- ```
-yarn start
-```
-The delegate uses [`webnn-polyfill`](https://github.com/webmachinelearning/webnn-polyfill) mechanisms, so it copies all files from `src` and the entire folder of `webnn-polyfill`. Then, it starts a http-server, serving `dist/`. You can view the sample in browser by visiting the given host like ```http://127.0.0.1:8080```.
-The EMSCRIPTEN_BINDINGS of has three fileds:
-1. field("numThreads",
-          &tfweb::generic::TFLiteWebModelRunnerOptions::num_threads). This field is inferred from `navigatoror.hardwareConcurrency`
-2. field("enableWebNNDelegate",
-          &tfweb::generic::TFLiteWebModelRunnerOptions::enable_webnn_delegate). This field can decide weather to use the webnn delegate.
-3. field("webNNDevicePreference",
-          &tfweb::generic::TFLiteWebModelRunnerOptions::webnn_device_preference). This field can be set to "default", "gpu" and "cpu".
 
-When creating the modelRunner, these options can be passed to plug in the delegate.
-### Start with electron environment
-To enable the features, please install libtbb by ```sudo apt-get install libtbb-dev```
-Run command
-```
-yarn run electron
-```
+Run `yarn run electron` to start the demo in Electron.js. You can also run `yarn run electron-packager` to build an electron.js app of this demo.
+
+#### How to Rebase or Upgrade TFLite Web Runtime
+
 This command copy the folders and set `LD_LIBRARY_PATH=./node_modules/webnn-node/build/Release` then execute electron in current folder. The electron environment utilizes WebNN-native [node addon](https://github.com/webmachinelearning/webnn-native/tree/main/node).
 In worker, it will change the backend to `webnn-node`.
-To update the addon, please build the addon and copy the `*.so` files in `webnn-native\node\build` and `webnn_node.node` in `webnn-native\node\build\Release` to `tflite-support\tensorflow_lite_support\web\tflite_model_runner\demo\deps\webnn-native\node\build\Release`
-You can also run ```yarn run electron-packager``` to build an electron.js app of this demo.
-### Usage
-See the [script.js](https://github.com/huningxin/tflite-support/blob/webnn_delegate/tensorflow_lite_support/web/tflite_model_runner/demo/src/script.js) and [worker.js](https://github.com/zesongw/tflite-support/blob/webnn_delegate_0.2.0/tensorflow_lite_support/web/tflite_model_runner/demo/src/worker.js) file for details about how things are used from the JS side.
+To update the addon, please build the addon and copy the `*.so` files in `webnn-native\node\build` and `webnn_node.node` in `webnn-native\node\build\Release` to `tflite-support\tensorflow_lite_support\web\tflite_model_runner\demo\deps\webnn-native\node\build\Release`.
 
 * The patch `tensorflow_lite_webnn_delegate.patch` includes the WebNN delegate implementation. The current version is
  based on branch [webnn_delegate_0.2.0](https://github.com/huningxin/tensorflow/tree/webnn_delegate_0.2.0). To get the latest patch, delete the lines below `tf_workspace0()` in [WORKSPACE](https://github.com/huningxin/tensorflow/blob/webnn_delegate_0.2.0/WORKSPACE) and all `"@webnn_native_project//:webnn-native",` in [BUILD](https://github.com/huningxin/tensorflow/blob/webnn_delegate_0.2.0/tensorflow/lite/delegates/webnn/BUILD), then create a commit.
@@ -264,3 +252,5 @@ git diff 14cd48e6ead13b02a79f47d... > emscripten_webnn_support.patch
 If you meet errors about missing file, please build after command `bazel clean --expunge`.
 The model runner now utilizes [web worker](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers). The main thread sends image infos to the worker and the worker will infer with sync API.
 
+### External Delegate Mode
+**TBD**
