@@ -217,7 +217,8 @@ Run command `yarn build`, this would generate following `js` and `wasm` files in
 
 `yarn build` runs [build.sh](https://github.com/huningxin/tflite-support/blob/webnn_delegate_0.2.0/tensorflow_lite_support/web/tflite_model_runner/demo/build.sh) where you can see how the `bazel build` command is used and how to extract the output files.
 
-**Note:** Please rerun `yarn build` if its first time run fails.
+**Note:** Please rerun `yarn build` if its first time run fails, and if you encounter errors about missing files, please run `bazel clean --expunge` before next build.
+
 
 #### Demo on Web Browsers
 The demo code is [here](https://github.com/huningxin/tflite-support/tree/webnn_delegate_0.2.0/tensorflow_lite_support/web/tflite_model_runner/demo). 
@@ -226,31 +227,36 @@ Run `yarn start` to start the demo locally. It creates a model runner instance w
 
 Since this build configuration is for SIMD + multi-threading, please make sure Chrome has these two features [turned on](https://drive.google.com/file/d/13hqGwBOTJFoqMQVUAn_tiYp-uqQN_NUq/view?usp=sharing) from chrome://flags.
 
-The demo on browsers uses [`webnn-polyfill`](https://github.com/webmachinelearning/webnn-polyfill) for WebNN implementation since which haven't been implemented in Chrome.
+The demo on browsers utilizes[`webnn-polyfill`](https://github.com/webmachinelearning/webnn-polyfill) for WebNN implementation since which haven't been implemented in Chrome. To upgrade the `webnn-polyfill`, Following this [`guide`](https://github.com/webmachinelearning/webnn-polyfill) to build `webnn-polyfill` locally then copies corresponding output files from `webnn-polyfill/dist` folder to [`tflite-support/tensorflow_lite_support/web/tflite_model_runner/demo/deps/webnn-polyfill`](https://github.com/huningxin/tflite-support/tree/webnn_delegate_0.2.0/tensorflow_lite_support/web/tflite_model_runner/demo/deps/webnn-polyfill) folder.
 
 #### Demo on Electron.js
 
 Run `yarn run electron` to start the demo in Electron.js. You can also run `yarn run electron-packager` to build an electron.js app of this demo.
 
-#### How to Rebase or Upgrade TFLite Web Runtime
+The electron environment utilizes WebNN-native [node addon](https://github.com/webmachinelearning/webnn-native/tree/main/node). To update the addon, please build the addon and copy the `*.so` files in `webnn-native\node\build` and `webnn_node.node` in `webnn-native\node\build\Release` to `tflite-support\tensorflow_lite_support\web\tflite_model_runner\demo\deps\webnn-native\node\build\Release`.
 
-This command copy the folders and set `LD_LIBRARY_PATH=./node_modules/webnn-node/build/Release` then execute electron in current folder. The electron environment utilizes WebNN-native [node addon](https://github.com/webmachinelearning/webnn-native/tree/main/node).
-In worker, it will change the backend to `webnn-node`.
-To update the addon, please build the addon and copy the `*.so` files in `webnn-native\node\build` and `webnn_node.node` in `webnn-native\node\build\Release` to `tflite-support\tensorflow_lite_support\web\tflite_model_runner\demo\deps\webnn-native\node\build\Release`.
+#### How to Upgrade TFLite Web Runtime
 
-* The patch `tensorflow_lite_webnn_delegate.patch` includes the WebNN delegate implementation. The current version is
- based on branch [webnn_delegate_0.2.0](https://github.com/huningxin/tensorflow/tree/webnn_delegate_0.2.0). To get the latest patch, delete the lines below `tf_workspace0()` in [WORKSPACE](https://github.com/huningxin/tensorflow/blob/webnn_delegate_0.2.0/WORKSPACE) and all `"@webnn_native_project//:webnn-native",` in [BUILD](https://github.com/huningxin/tensorflow/blob/webnn_delegate_0.2.0/tensorflow/lite/delegates/webnn/BUILD), then create a commit.
-Run command
+Building WebNN delegate integrated TFLite Web Runtime depends on following repos:
+* A fork of TensorFlow repo with WebNN delegate support: https://github.com/huningxin/tensorflow/tree/webnn_delegate_0.2.0
+* A fork of Emscripten with WebNN delegate support: https://github.com/huningxin/emscripten/tree/webnn_3.1.4_tflite_support
+
+In this fork of [tflite-support](https://github.com/huningxin/tflite-support/tree/webnn_delegate_0.2.0) repo, it fetches the same versions of TensorFlow and Emscripten repos as listed above, which is defined in the [WORKSPACE](https://github.com/huningxin/tflite-support/blob/webnn_delegate_0.2.0/WORKSPACE) file, then it applies patches of WebNN delegate support for TensorFlow and Emscripten during building. These patches are located at [`third_party`](https://github.com/huningxin/tflite-support/tree/webnn_delegate_0.2.0/third_party) folder.
+* `tensorflow_lite_webnn_delegate.patch`: the WebNN delegate implementation.
+* `emscripten_webnn_support.patch`: WebNN support of Emscripten.
+
+1. Once WebNN delegate changes, we need to update these two patches. 
+* `tensorflow_lite_webnn_delegate.patch`: The current version is
+ based on branch [webnn_delegate_0.2.0](https://github.com/huningxin/tensorflow/tree/webnn_delegate_0.2.0). To generate a new patch, goto this repo, delete the lines below `tf_workspace0()` in [WORKSPACE](https://github.com/huningxin/tensorflow/blob/webnn_delegate_0.2.0/WORKSPACE) and all `"@webnn_native_project//:webnn-native",` in [BUILD](https://github.com/huningxin/tensorflow/blob/webnn_delegate_0.2.0/tensorflow/lite/delegates/webnn/BUILD), then create a commit. Generate a new patch file by running:
 ```
 git diff 314479be97046e0db0ff7662b1fbdb17af2ef4b... > tensorflow_lite_webnn_delegate.patch
 ```
-* `emscripten_webnn_support.patch`: WebNN support of emscripten. The current version is based on branch [webnn_3.1.4_tflite_support](https://github.com/huningxin/emscripten/tree/webnn_3.1.4_tflite_support). Generated by
+* `emscripten_webnn_support.patch`: The current version is based on branch [webnn_3.1.4_tflite_support](https://github.com/huningxin/emscripten/tree/webnn_3.1.4_tflite_support). Goto this repo then generate a new patch file by running:
 ```
 git diff 14cd48e6ead13b02a79f47d... > emscripten_webnn_support.patch
 ```
-* `emsdk.patch`: workaround the frozen cache setting of emscripten so WebNN support can be regenerated. As the cache is cleared, **the first yarn build would fail. Please rerun, it would succeed.**
-If you meet errors about missing file, please build after command `bazel clean --expunge`.
-The model runner now utilizes [web worker](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers). The main thread sends image infos to the worker and the worker will infer with sync API.
+
+2. Replace the update patches files in `tflite-support/third_party`, run `yarn build` to rebuild the TFLite Web runtime.
 
 ### External Delegate Mode
 **TBD**
